@@ -39,12 +39,23 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-global-v1
+          key: buildozer-global-v2
 
       - name: Install Buildozer
         run: |
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install buildozer cython
+
+      - name: First pass (downloads the Android SDK, may fail)
+        working-directory: OreVision
+        continue-on-error: true
+        run: buildozer -v android debug
+
+      - name: Install stable build tools
+        run: |
+          SDKM=~/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager
+          yes | $SDKM --licenses > /dev/null || true
+          $SDKM "build-tools;34.0.0" "platforms;android-34"
 
       - name: Build debug APK
         working-directory: OreVision

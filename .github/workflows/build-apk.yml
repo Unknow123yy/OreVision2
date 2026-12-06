@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+env:
+  ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
+  ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -23,7 +27,7 @@ jobs:
           python-version: "3.11"
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -39,23 +43,29 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-global-v2
+          key: buildozer-py311-sdk34-v3
 
       - name: Install Buildozer
         run: |
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install buildozer cython
 
-      - name: First pass (downloads the Android SDK, may fail)
-        working-directory: OreVision
-        continue-on-error: true
-        run: buildozer -v android debug
-
-      - name: Install stable build tools
+      - name: Install Android SDK and stable build tools
         run: |
-          SDKM=~/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager
-          yes | $SDKM --licenses > /dev/null || true
-          $SDKM "build-tools;34.0.0" "platforms;android-34"
+          SDK_DIR="$ANDROID_HOME"
+          CMDLINE_DIR="$SDK_DIR/cmdline-tools"
+          SDKMANAGER="$CMDLINE_DIR/latest/bin/sdkmanager"
+
+          if [ ! -x "$SDKMANAGER" ]; then
+            mkdir -p "$CMDLINE_DIR/latest"
+            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-extract
+            mv /tmp/cmdline-extract/cmdline-tools/* "$CMDLINE_DIR/latest/"
+            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-extract
+          fi
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null
+          "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
 
       - name: Build debug APK
         working-directory: OreVision
